@@ -281,6 +281,12 @@ bool DirectCableOutput::runOutputStream(skellcast::OutputTarget target) noexcept
     }
 
     const auto runningRate = sampleRate_.load(std::memory_order_acquire);
+    const auto mayFeedStream = [&] {
+        return !quit_.load(std::memory_order_acquire) && sharing() &&
+               selectedOutput() == target &&
+               sampleRate_.load(std::memory_order_acquire) == runningRate;
+    };
+    if (!mayFeedStream()) return true;
     auto format = floatStereoFormat(runningRate);
     const DWORD flags = AUDCLNT_STREAMFLAGS_EVENTCALLBACK |
                         AUDCLNT_STREAMFLAGS_AUTOCONVERTPCM |
@@ -323,9 +329,7 @@ bool DirectCableOutput::runOutputStream(skellcast::OutputTarget target) noexcept
     bool healthy = true;
     unsigned timeouts = 0;
     auto nextDeviceCheck = std::chrono::steady_clock::now() + std::chrono::seconds(1);
-    while (!quit_.load(std::memory_order_acquire) && sharing() &&
-           selectedOutput() == target &&
-           sampleRate_.load(std::memory_order_acquire) == runningRate) {
+    while (mayFeedStream()) {
         if (target == skellcast::OutputTarget::Desktop &&
             std::chrono::steady_clock::now() >= nextDeviceCheck) {
             // Stop if this spare output becomes the Windows default. The
@@ -337,6 +341,8 @@ bool DirectCableOutput::runOutputStream(skellcast::OutputTarget target) noexcept
             nextDeviceCheck = std::chrono::steady_clock::now() + std::chrono::seconds(1);
         }
         const DWORD wait = WaitForSingleObject(event.handle, 100);
+        // Stop/sharing/route may have changed while the worker was blocked.
+        if (!mayFeedStream()) break;
         if (wait != WAIT_OBJECT_0) {
             if (wait != WAIT_TIMEOUT || ++timeouts >= 5) { healthy = false; break; }
             continue;
@@ -354,14 +360,25 @@ bool DirectCableOutput::runOutputStream(skellcast::OutputTarget target) noexcept
             healthy = false;
             break;
         }
+        if (!mayFeedStream()) {
+            if (FAILED(render->ReleaseBuffer(count, AUDCLNT_BUFFERFLAGS_SILENT)))
+                healthy = false;
+            break;
+        }
         auto* samples = reinterpret_cast<float*>(data);
         const auto queued = fifo_.available();
         const auto maxLatency = static_cast<std::size_t>(runningRate / 10);
         if (queued > maxLatency)
             fifo_.discard(queued - static_cast<std::size_t>(runningRate / 20));
-        const auto actual = sharing() ? fifo_.popInterleaved(samples, count) : 0;
+        const auto actual = fifo_.popInterleaved(samples, count);
         std::fill(samples + actual * 2, samples + count * 2, 0.0f);
-        if (FAILED(render->ReleaseBuffer(count, 0))) { healthy = false; break; }
+        // If controls changed while copying, do not submit the copied audio.
+        const bool stillCurrent = mayFeedStream();
+        if (FAILED(render->ReleaseBuffer(count, stillCurrent ? 0 : AUDCLNT_BUFFERFLAGS_SILENT))) {
+            healthy = false;
+            break;
+        }
+        if (!stillCurrent) break;
     }
     client->Stop();
     client->Reset();

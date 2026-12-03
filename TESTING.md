@@ -14,6 +14,7 @@
 - [ ] Change Windows default device while sharing: formerly spare default is disconnected, then a new spare is scanned.
 - [ ] Disconnect/reconnect selected hardware endpoint, retry after it becomes available.
 - [ ] ASIO/exclusive-host caveat: verify spare endpoint is not actually an alternate route to same hardware; session manager alone cannot detect this.
+- [ ] During continuous playback, switch CABLE ↔ SPARE and turn sharing off while output waits for a buffer. Check both endpoint recordings: no new audio block should be fed to the previous endpoint after the worker observes the change. Audio already queued by Windows may drain. Repeat while closing the plugin.
 - [ ] CABLE mode: VB-CABLE present/absent, Discord input test, ON/OFF behavior.
 - [ ] UI auto status updates, no clipping of label, button/switch works, project state persists.
 - [ ] Stress: repeated toggles, 44.1/48/96 kHz, 64-2048 frame blocks, no host dropouts; validate no feedback.

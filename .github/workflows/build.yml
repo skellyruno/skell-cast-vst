@@ -92,6 +92,7 @@ jobs:
           pluginval-version: v2.0.0-beta3
 
       - name: Upload verified Windows VST3 preview
+        if: ${{ github.event.repository.private == true }}
         uses: actions/upload-artifact@v6
         with:
           name: SkellCast-VST3-Windows-x64-verified

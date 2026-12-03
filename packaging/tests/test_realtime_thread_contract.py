@@ -40,6 +40,23 @@ class RealtimeParameterContractTests(unittest.TestCase):
         self.assertIn("saveIfDirty()", timer)
         self.assertRegex(SOURCE, r"startTimerHz\(4\)")
 
+    def test_wasapi_rechecks_route_after_wait_and_after_buffer_acquisition(self):
+        output = (ROOT / "Source" / "DirectCableOutput.cpp").read_text(encoding="utf-8")
+        stream = function_body("bool DirectCableOutput::runOutputStream", output)
+        gate = function_body("const auto mayFeedStream", stream)
+        for condition in ("!quit_.load", "sharing()", "selectedOutput() == target",
+                          "sampleRate_.load(std::memory_order_acquire) == runningRate"):
+            self.assertIn(condition, gate)
+        after_wait = stream[stream.index("WaitForSingleObject"):stream.index("GetCurrentPadding")]
+        self.assertIn("if (!mayFeedStream()) break;", after_wait)
+        acquired = stream[stream.index("render->GetBuffer(count"):stream.index("fifo_.popInterleaved")]
+        self.assertIn("if (!mayFeedStream())", acquired)
+        self.assertIn("ReleaseBuffer(count, AUDCLNT_BUFFERFLAGS_SILENT)", acquired)
+        self.assertIn("break;", acquired[acquired.index("AUDCLNT_BUFFERFLAGS_SILENT"):])
+        copied = stream[stream.index("fifo_.popInterleaved"):]
+        self.assertIn("const bool stillCurrent = mayFeedStream();", copied)
+        self.assertIn("ReleaseBuffer(count, stillCurrent ? 0 : AUDCLNT_BUFFERFLAGS_SILENT)", copied)
+
     def test_existing_automation_parameter_ids_remain_stable(self):
         self.assertIn('juce::ParameterID {"send", 1}', SOURCE)
         self.assertIn('juce::ParameterID {"desktop", 1}', SOURCE)
