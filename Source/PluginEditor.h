@@ -2,13 +2,25 @@
 #include <JuceHeader.h>
 #include "PluginProcessor.h"
 
-class SkellCastPowerButton final : public juce::Button {
+// UI-only animation. Parameters update immediately; timers stop at rest.
+class SkellCastAnimatedButton : public juce::Button, private juce::Timer {
+public:
+    explicit SkellCastAnimatedButton(const juce::String& name);
+    float visualPosition() const noexcept { return position_; }
+private:
+    void buttonStateChanged() override;
+    void timerCallback() override;
+    float position_ = 0.0f, start_ = 0.0f, target_ = 0.0f;
+    double beganAt_ = 0.0;
+};
+
+class SkellCastPowerButton final : public SkellCastAnimatedButton {
 public:
     SkellCastPowerButton();
     void paintButton(juce::Graphics& g, bool highlighted, bool pressed) override;
 };
 
-class SkellCastDestinationSwitch final : public juce::Button {
+class SkellCastDestinationSwitch final : public SkellCastAnimatedButton {
 public:
     SkellCastDestinationSwitch();
     void paintButton(juce::Graphics& g, bool highlighted, bool pressed) override;
