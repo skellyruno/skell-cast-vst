@@ -14,6 +14,7 @@
 - [ ] Change Windows default device while sharing: formerly spare default is disconnected, then a new spare is scanned.
 - [ ] Disconnect/reconnect selected hardware endpoint, retry after it becomes available.
 - [ ] ASIO/exclusive-host caveat: verify spare endpoint is not actually an alternate route to same hardware; session manager alone cannot detect this.
+- [ ] During continuous playback, switch CABLE ↔ SPARE and turn sharing off while output waits for a buffer. Check both endpoint recordings: no new audio block should be fed to the previous endpoint after the worker observes the change. Audio already queued by Windows may drain. Repeat while closing the plugin.
 - [ ] CABLE mode: VB-CABLE present/absent, Discord input test, ON/OFF behavior.
 - [ ] UI auto status updates, no clipping of label, button/switch works, project state persists.
 - [ ] Stress: repeated toggles, 44.1/48/96 kHz, 64-2048 frame blocks, no host dropouts; validate no feedback.
@@ -62,3 +63,48 @@ ctest --test-dir build-core --output-on-failure
 - [ ] Confirm exact v0.8 Windows VST3 compile and portable core tests in GitHub Actions.
 - [ ] Open the plugin in FL Studio at 100% and high-DPI scaling; visually confirm no title gap, clipping or overlap with skull/subtitle.
 - [ ] Confirm CABLE/SPARE and the global ON/OFF persistence still work unchanged.
+
+
+## Windows release-package validation
+
+- [x] Baseline Windows VST3 artifact inspected: Actions run #43776801697, artifact #14186867360, source commit `04ecc85099c17f3c1302d313015094a70bb99038`.
+- [x] Baseline archive and binary SHA-256 values recorded in `docs/RELEASE_BASELINE_2026-11-16.md`; the original Actions artifact remains preserved.
+- [ ] Run package verifier regression tests (Python 3.12+).
+- [ ] Require exactly one Release `SkellCast.vst3` bundle and one AMD64 PE32+ module.
+- [ ] Parse `moduleinfo.json` as strict JSON after string-aware normalization in the staged copy only.
+- [ ] Verify product/vendor/version, processor/controller categories and unique class IDs.
+- [ ] Generate build provenance, preview-only/readiness notices and SHA-256 manifest.
+- [ ] Run pluginval strictness 5 before artifact upload.
+- [ ] Confirm the artifact contains one flat VST3 bundle and no nested ZIP or Standalone executable.
+- [ ] Confirm the single advertised VST3 program is named `Default` and global sharing remains OFF by default.
+- [ ] Confirm the global sharing default and user-facing consent wording remain opt-in.
+- [ ] Preserve an existing local package before replacing it.
+
+### Release blockers not cleared by CI
+
+- Vendor URL and support email require owner-approved values.
+- JUCE and third-party license notices need review and packaging.
+- FL Studio project recall, OBS/WASAPI routing and real pass-through A/B remain manual tests.
+- The global per-user audio-sharing toggle must remain opt-in (OFF by default) and its ON behavior must be clearly explained; this packaging change does not alter it.
+- Code signing and owner-side install/update/rollback acceptance, target-hardware CPU/latency and long-session tests remain open.
+
+
+## Private-preview installer / rollback gate
+
+- [ ] Run `scripts/Test-Install-SkellCast.ps1` against the staged Windows package before pluginval/artifact upload.
+- [ ] Verify `Install-SkellCast.ps1` is included in the package and covered by SHA256SUMS.
+- [ ] Confirm the default destination is per-user `%LOCALAPPDATA%\Programs\Common\VST3`, never machine-wide.
+- [ ] Confirm `-WhatIf` performs no writes.
+- [ ] Confirm fresh install and repeated idempotent install.
+- [ ] Confirm update creates a verified backup before replacement.
+- [ ] Confirm rollback restores the exact prior bundle and preserves a backup of the replaced version.
+- [ ] Confirm malformed/duplicate JSON, non-finite numbers, path traversal, checksum tampering and invalid existing targets fail closed before writes.
+- [ ] Confirm installer never changes global audio-sharing preferences, registry values, FL Studio projects, presets or host state.
+- [ ] Owner-side Windows install, FL Studio scan/load, CABLE/SPARE routing, project recall and rollback remain manual acceptance gates.
+- [ ] Code signing, license/attribution, vendor URL and support email remain owner approval gates.
+
+## December 5 editor resize acceptance
+
+- [ ] Windows host: verify 245 × 191 default and drag the corner grip at 100%, 125%, 150% and 200% host DPI. Check proportional limits, focus, both buttons and long output names.
+- [ ] Confirm state recall and global preferences remain unchanged across resizing and editor reopen.
+- [ ] Verify the actual production JUCE editor in the host; simulated endpoint labels are not WASAPI evidence.

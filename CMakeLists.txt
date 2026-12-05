@@ -30,7 +30,7 @@ else()
 endif()
 
 juce_add_plugin(SkellCast
-    COMPANY_NAME "Skelly"
+    COMPANY_NAME "Skelly Audios"
     BUNDLE_ID "uno.skellyr.skellcast"
     PLUGIN_MANUFACTURER_CODE Skly
     PLUGIN_CODE SkCa

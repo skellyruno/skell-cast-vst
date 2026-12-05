@@ -1,0 +1,13 @@
+{
+  "schema": 1,
+  "repository": "skellyruno/skell-cast-vst",
+  "quick4_commit": "e805e0724ac71ddf58d048eaf4817a8f5660dc99",
+  "inspected_commit": "2c7aa7a1ca5e19f22c3738269130ccf31bc21242",
+  "inspected_cmake_blob": "ee61072a55e6c346c7c4be58247eda2b03b1a7d8",
+  "mode": "adapter-needed",
+  "profile": null,
+  "target": null,
+  "option": null,
+  "juce_tag": "8.0.17-security",
+  "verification": "preflight-only; native renderer and exact-revision checks required"
+}

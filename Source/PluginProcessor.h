@@ -5,7 +5,6 @@
 
 class SkellCastProcessor final : public juce::AudioProcessor,
                                   private juce::AudioProcessorValueTreeState::Listener,
-                                  private juce::AsyncUpdater,
                                   private juce::Timer {
 public:
     SkellCastProcessor();
@@ -25,7 +24,7 @@ public:
     int getNumPrograms() override { return 1; }
     int getCurrentProgram() override { return 0; }
     void setCurrentProgram(int) override {}
-    const juce::String getProgramName(int) override { return {}; }
+    const juce::String getProgramName(int index) override { return index == 0 ? "Default" : juce::String(); }
     void changeProgramName(int, const juce::String&) override {}
     void getStateInformation(juce::MemoryBlock&) override;
     void setStateInformation(const void*, int) override;
@@ -36,7 +35,6 @@ public:
 private:
     static juce::AudioProcessorValueTreeState::ParameterLayout createParams();
     void parameterChanged(const juce::String& id, float value) override;
-    void handleAsyncUpdate() override;
     void timerCallback() override;
     void applyGlobalSettings();
 
