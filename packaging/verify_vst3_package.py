@@ -12,7 +12,7 @@ import sys
 from pathlib import Path
 from typing import Any
 
-NAME, VERSION, VENDOR = "SkellCast", "0.8.0", "Skelly"
+NAME, VERSION, VENDOR = "SkellCast", "0.8.0", "Skelly Audios"
 CLASSES = {"Audio Module Class", "Component Controller Class"}
 CID_RE = re.compile(r"^[0-9A-Fa-f]{32}$")
 

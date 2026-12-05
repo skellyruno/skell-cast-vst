@@ -92,7 +92,8 @@ jobs:
           pluginval-version: v2.0.0-beta3
 
       - name: Upload verified Windows VST3 preview
-        if: ${{ github.event.repository.private == true }}
+        # Owner-authorized public preview on the consolidated RC only; other public builds remain protected.
+        if: ${{ github.event.repository.private == true || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'release/skellcast-rc-20261205') }}
         uses: actions/upload-artifact@v6
         with:
           name: SkellCast-VST3-Windows-x64-verified

@@ -34,10 +34,10 @@ class PackageVerifierTests(unittest.TestCase):
             cids[1] = cids[0]
         metadata = {
             "Name": name, "Version": "0.8.0",
-            "Factory Info": {"Vendor": "Skelly", "URL": "", "E-Mail": ""},
+            "Factory Info": {"Vendor": "Skelly Audios", "URL": "", "E-Mail": ""},
             "Classes": [
-                {"CID": cids[0], "Category": "Audio Module Class", "Name": name, "Vendor": "Skelly", "Version": "0.8.0"},
-                {"CID": cids[1], "Category": "Component Controller Class", "Name": name, "Vendor": "Skelly", "Version": "0.8.0"},
+                {"CID": cids[0], "Category": "Audio Module Class", "Name": name, "Vendor": "Skelly Audios", "Version": "0.8.0"},
+                {"CID": cids[1], "Category": "Component Controller Class", "Name": name, "Vendor": "Skelly Audios", "Version": "0.8.0"},
             ],
         }
         raw = json.dumps(metadata, indent=2).replace('"E-Mail": ""', '"E-Mail": "",')
@@ -75,6 +75,7 @@ class PackageVerifierTests(unittest.TestCase):
             package = root / "package"
             result = stage_package(build, package, repo)
             self.assertEqual(result["plugin"]["name"], "SkellCast")
+            self.assertEqual(result["plugin"]["vendor"], "Skelly Audios")
             self.assertEqual((source / "Contents/Resources/moduleinfo.json").read_bytes(), original)
             json.loads((package / "SkellCast.vst3/Contents/Resources/moduleinfo.json").read_text())
             self.assertTrue((package / "build-info.json").is_file())
@@ -85,6 +86,16 @@ class PackageVerifierTests(unittest.TestCase):
             for line in (package / "SHA256SUMS.txt").read_text().splitlines():
                 digest, rel = line.split("  ", 1)
                 self.assertEqual(hashlib.sha256((package / rel).read_bytes()).hexdigest(), digest)
+
+    def test_rejects_legacy_vendor_for_new_package(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            repo, build = self.make_repo(root)
+            bundle = self.make_bundle(build)
+            info = bundle / "Contents/Resources/moduleinfo.json"
+            info.write_text(info.read_text(encoding="utf-8").replace("Skelly Audios", "Skelly"), encoding="utf-8")
+            with self.assertRaisesRegex(PackageValidationError, "vendor mismatch"):
+                stage_package(build, root / "package", repo)
 
     def test_rejects_non_amd64(self):
         with tempfile.TemporaryDirectory() as temp:

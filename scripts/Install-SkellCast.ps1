@@ -16,7 +16,8 @@ Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 
 $script:Product = 'SkellCast'
-$script:Vendor = 'Skelly'
+$script:Vendor = 'Skelly Audios'
+$script:LegacyVendor = 'Skelly'
 $script:BundleName = 'SkellCast.vst3'
 $script:ModuleRelative = 'Contents\x86_64-win\SkellCast.vst3'
 $script:ModuleInfoRelative = 'Contents\Resources\moduleinfo.json'
@@ -188,7 +189,7 @@ function Get-TreeSha256([string]$Root) {
     }
 }
 
-function Get-BundleEvidence([string]$BundlePath) {
+function Get-BundleEvidence([string]$BundlePath, [switch]$AllowLegacyVendor) {
     $bundle = Get-FullPath $BundlePath
     if ((Split-Path -Leaf $bundle) -ne $script:BundleName) {
         throw "Expected $($script:BundleName): $bundle"
@@ -221,8 +222,11 @@ function Get-BundleEvidence([string]$BundlePath) {
     if ($null -eq $factoryInfo -or $factoryInfo -isnot [pscustomobject]) {
         throw 'VST3 Factory Info must be a JSON object.'
     }
-    if ($factoryInfo.Vendor -ne $script:Vendor) {
-        throw 'VST3 vendor identity is not Skelly.'
+    $bundleVendor = $factoryInfo.Vendor
+    if ($bundleVendor -isnot [string] -or
+        ($bundleVendor -cne $script:Vendor -and
+        (-not $AllowLegacyVendor -or $bundleVendor -cne $script:LegacyVendor))) {
+        throw 'Unexpected SkellCast VST3 vendor identity.'
     }
     $classes = @($metadata.Classes)
     if ($classes.Count -ne 2) { throw 'Expected exactly two VST3 classes.' }
@@ -236,7 +240,7 @@ function Get-BundleEvidence([string]$BundlePath) {
         if ($null -eq $class -or $class -isnot [pscustomobject] -or $class.Category -isnot [string]) {
             throw 'VST3 class entry and Category must be JSON objects and strings.'
         }
-        if ($class.Name -ne $script:Product -or $class.Vendor -ne $script:Vendor -or
+        if ($class.Name -ne $script:Product -or $class.Vendor -cne $bundleVendor -or
             [string]$class.Version -ne [string]$metadata.Version) {
             throw 'VST3 class identity does not match module metadata.'
         }
@@ -383,9 +387,9 @@ function New-VerifiedBackup([string]$BundlePath, [string]$Reason, [string]$Targe
     New-Item -ItemType Directory -Path $backupPath -ErrorAction Stop | Out-Null
     Assert-NoReparsePathChain $backupPath
     $backupBundle = Join-Path $backupPath $script:BundleName
-    $before = Get-BundleEvidence $BundlePath
+    $before = Get-BundleEvidence $BundlePath -AllowLegacyVendor
     Copy-Item -LiteralPath $BundlePath -Destination $backupBundle -Recurse -ErrorAction Stop
-    $after = Get-BundleEvidence $backupBundle
+    $after = Get-BundleEvidence $backupBundle -AllowLegacyVendor
     if ($after.tree_sha256 -ne $before.tree_sha256) {
         throw "Backup verification failed; original installation was not changed. Backup retained at $backupPath"
     }
@@ -414,7 +418,7 @@ function Get-ValidatedBackup([string]$BackupPath) {
     $bundles = @(Get-ChildItem -LiteralPath $root -Directory -Filter '*.vst3')
     if ($bundles.Count -ne 1 -or $bundles[0].Name -ne $script:BundleName) { throw 'Backup must contain exactly one SkellCast VST3 bundle.' }
     $manifest = ConvertFrom-StrictJson (Get-Content -LiteralPath $manifestPath -Raw) 'backup-manifest.json'
-    $evidence = Get-BundleEvidence $bundlePath
+    $evidence = Get-BundleEvidence $bundlePath -AllowLegacyVendor
     if ($manifest.schema_version -ne 1 -or $manifest.product -ne $script:Product -or
         $manifest.version -ne $evidence.version -or
         $manifest.binary_sha256 -ne $evidence.binary_sha256 -or
@@ -433,7 +437,7 @@ function Invoke-Install([System.Management.Automation.PSCmdlet]$Cmdlet) {
     if (Test-Path -LiteralPath $target) {
         $targetItem = Get-Item -LiteralPath $target -Force
         if (-not $targetItem.PSIsContainer) { throw "Refusing to overwrite a non-directory target: $target" }
-        $current = Get-BundleEvidence $target
+        $current = Get-BundleEvidence $target -AllowLegacyVendor
         if ($current.tree_sha256 -eq $package.evidence.tree_sha256) {
             return [pscustomobject]@{ status = 'already-installed'; version = $current.version; target = $target; backup_path = $null; binary_sha256 = $current.binary_sha256 }
         }
@@ -514,7 +518,7 @@ function Invoke-Rollback([System.Management.Automation.PSCmdlet]$Cmdlet) {
     if (Test-Path -LiteralPath $target) {
         $targetItem = Get-Item -LiteralPath $target -Force
         if (-not $targetItem.PSIsContainer) { throw "Refusing to overwrite a non-directory target: $target" }
-        $current = Get-BundleEvidence $target
+        $current = Get-BundleEvidence $target -AllowLegacyVendor
         if ($current.tree_sha256 -eq $backup.evidence.tree_sha256) {
             return [pscustomobject]@{ status = 'already-restored'; version = $current.version; target = $target; backup_path = $null; binary_sha256 = $current.binary_sha256 }
         }
@@ -539,7 +543,7 @@ function Invoke-Rollback([System.Management.Automation.PSCmdlet]$Cmdlet) {
         Assert-NoReparsePathChain $stageRoot
         Copy-Item -LiteralPath $backup.bundle -Destination $stageRoot -Recurse -ErrorAction Stop
         $stagedBundle = Join-Path $stageRoot $script:BundleName
-        $staged = Get-BundleEvidence $stagedBundle
+        $staged = Get-BundleEvidence $stagedBundle -AllowLegacyVendor
         if ($staged.tree_sha256 -ne $backup.evidence.tree_sha256) { throw 'Staged rollback bundle differs from verified backup.' }
         Assert-NoReparsePathChain $targetRoot
         Assert-NoReparsePathChain $stagedBundle
@@ -551,7 +555,7 @@ function Invoke-Rollback([System.Management.Automation.PSCmdlet]$Cmdlet) {
         Assert-NoReparsePathChain $targetRoot
         Move-Item -LiteralPath $stagedBundle -Destination $target -ErrorAction Stop
         $newTargetMoved = $true
-        $restored = Get-BundleEvidence $target
+        $restored = Get-BundleEvidence $target -AllowLegacyVendor
         if ($restored.tree_sha256 -ne $backup.evidence.tree_sha256) { throw 'Restored VST3 failed post-rollback verification.' }
         if ($targetMoved -and (Test-Path -LiteralPath $displaced)) {
             try { Remove-Item -LiteralPath $displaced -Recurse -Force -ErrorAction Stop }

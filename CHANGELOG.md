@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.8.0-preview — vendor branding, 2026-12-05
+
+- Rename the VST3 manufacturer display name to Skelly Audios. Preserve the manufacturer code, plugin code, product name, bundle ID, preferences path and automation IDs.
+- Require the new vendor in new packages; allow the legacy Skelly vendor only for existing installed bundles and verified rollback backups.
+- Owner-authorized Actions preview artifact upload on the consolidated release candidate, including while the repository is public. All verification gates remain mandatory; no commercial release or main merge.
+
 ## 0.8.0-preview — 2026-12-05
 
 - Consolidate release candidate and restore historical FIFO denormal safety, state regression tests and Quick4 preflight.

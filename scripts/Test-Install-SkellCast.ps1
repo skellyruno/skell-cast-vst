@@ -116,6 +116,23 @@ try {
     Assert ([string]$rolledBack.version -eq '0.8.0') 'Rollback did not restore the original version.'
     Assert (-not [string]::IsNullOrWhiteSpace([string]$rolledBack.backup_path)) 'Rollback did not preserve the version it replaced.'
 
+    # Simulate an installed pre-rename bundle. New packages must still use the new vendor.
+    $legacyInfoPath = Join-Path $target 'SkellCast.vst3\Contents\Resources\moduleinfo.json'
+    $legacyInfo = Get-Content -LiteralPath $legacyInfoPath -Raw | ConvertFrom-Json
+    Assert ($legacyInfo.'Factory Info'.Vendor -ceq 'Skelly Audios') 'New vendor name is incorrect.'
+    $legacyInfo.'Factory Info'.Vendor = 'Skelly'
+    foreach ($class in $legacyInfo.Classes) { $class.Vendor = 'Skelly' }
+    [System.IO.File]::WriteAllText($legacyInfoPath, (($legacyInfo | ConvertTo-Json -Depth 20) + [Environment]::NewLine), [System.Text.UTF8Encoding]::new($false))
+    $legacyMetadataHash = Get-Hash $legacyInfoPath
+    $migrated = & $installer -PackageRoot $packageV1 -Vst3Directory $target -BackupRoot $backups -Confirm:$false
+    Assert ($migrated.status -eq 'installed') 'Legacy vendor migration failed.'
+    Assert (-not [string]::IsNullOrWhiteSpace([string]$migrated.backup_path)) 'Legacy vendor migration did not create a backup.'
+    $legacyRestored = & $installer -RollbackFrom $migrated.backup_path -Vst3Directory $target -BackupRoot $backups -Confirm:$false
+    Assert ($legacyRestored.status -eq 'rolled-back') 'Legacy vendor rollback failed.'
+    Assert ((Get-Hash $legacyInfoPath) -eq $legacyMetadataHash) 'Legacy metadata was not restored byte-identically.'
+    $migratedAgain = & $installer -PackageRoot $packageV1 -Vst3Directory $target -BackupRoot $backups -Confirm:$false
+    Assert ($migratedAgain.status -eq 'installed') 'Reinstall after legacy rollback failed.'
+
     $badBinaryPackage = Join-Path $testRoot 'bad-binary-package'
     Copy-Package $packageV1 $badBinaryPackage
     $moduleBinary = Join-Path $badBinaryPackage 'SkellCast.vst3\Contents\x86_64-win\SkellCast.vst3'
