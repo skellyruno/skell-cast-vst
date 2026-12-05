@@ -126,3 +126,7 @@ pwsh -File .\Install-SkellCast.ps1 -RollbackFrom "$env:LOCALAPPDATA\Skell\Backup
 The default install is per-user and does not require administrator elevation. A different `-Vst3Directory` can be supplied explicitly when needed; machine-wide installation is never the default. The helper changes only the VST3 bundle: it does not change global audio-sharing preferences, registry entries, FL Studio projects, presets or host state. Audio sharing remains OFF by default.
 
 This is an unsigned private-preview helper, not a commercial installer. Keep a backup of important FL Studio projects and confirm the device-routing behavior in FL Studio/OBS before relying on it.
+
+## December 5 release candidate — resizable editor
+
+The visible title is now `SKELLCAST` and uses the supplied green skull-and-crossbones emblem. The default window is 245 × 191 logical pixels, 10% smaller per axis. Drag the green lower-right grip to resize proportionally between 204 × 159 and 816 × 636. The host-visible plugin identity and `send` / `desktop` parameter IDs are unchanged. The earlier fixed-window descriptions above are historical.

@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.8.0-preview — 2026-12-05
+
+- Consolidate release candidate and restore historical FIFO denormal safety, state regression tests and Quick4 preflight.
+- Set the default editor to 245 × 191 (90% of the original), with proportional 204 × 159 to 816 × 636 resizing, a green corner grip, uppercase SKELLCAST and the owner-provided green emblem.
+- Preserve automation IDs, routing engine, parameter state and per-user preference semantics.
+
 ## 0.8.0-preview — 2026-11-19
 
 - Re-check destination, backup and staging path chains after directory creation and immediately before install/rollback directory swaps.

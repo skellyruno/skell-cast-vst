@@ -52,8 +52,21 @@ class StateContractTests(unittest.TestCase):
         editor = function_body(self.editor, "SkellCastEditor::SkellCastEditor(")
         self.assertIn('"send", powerButton_', editor)
         self.assertIn('"desktop", destinationSwitch_', editor)
-        self.assertIn("setSize(272, 212)", editor)
-        self.assertIn("setResizable(false, false)", editor)
+        self.assertIn("setSize(245, 191)", editor)
+        self.assertIn("setResizable(true, false)", editor)
+        self.assertIn("setResizeLimits(204, 159, 816, 636)", editor)
+        self.assertIn("setFixedAspectRatio(272.0 / 212.0)", editor)
+        self.assertIn("std::make_unique<SkellCastCorner>(this, getConstrainer())", editor)
+
+    def test_resize_scales_controls_and_paint_together(self):
+        resized = function_body(self.editor, "SkellCastEditor::resized()")
+        paint = function_body(self.editor, "SkellCastEditor::paint(")
+        scale = "juce::AffineTransform::scale(getWidth() / 272.0f, getHeight() / 212.0f)"
+        self.assertIn(scale, resized)
+        self.assertIn(scale, paint)
+        self.assertIn("layout_.setBounds(0, 0, 272, 212)", resized)
+        self.assertIn("corner_->setBounds", resized)
+        self.assertIn('"SKELLCAST"', paint)
 
 if __name__ == "__main__":
     unittest.main()

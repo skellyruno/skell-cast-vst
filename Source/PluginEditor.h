@@ -23,6 +23,8 @@ public:
 private:
     void timerCallback() override;
     SkellCastProcessor& processor_;
+    juce::Component layout_;
+    std::unique_ptr<juce::ResizableCornerComponent> corner_;
     SkellCastPowerButton powerButton_;
     SkellCastDestinationSwitch destinationSwitch_;
     std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment> sendAttachment_;

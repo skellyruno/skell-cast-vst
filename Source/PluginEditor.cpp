@@ -1,4 +1,5 @@
 #include "PluginEditor.h"
+#include "SkellCastIcon.h"
 
 namespace {
 // Final Skellcast skin: midnight black, white labels, signature neon green.
@@ -16,25 +17,38 @@ juce::Font labelFont(float size) {
     return juce::Font(juce::FontOptions(size, juce::Font::bold));
 }
 
-// Skull silhouette taken from the skull portion of Skell Key's mark.
-// No key shaft, teeth or extra header decoration. Vector drawn at any DPI.
+// User-supplied emblem; decode once on the UI thread, preserving transparency.
 void drawSkullMark(juce::Graphics& g, float x, float y) {
-    const juce::Graphics::ScopedSaveState saved(g);
-    g.addTransform(juce::AffineTransform::scale(0.92f, 0.92f).translated(x, y));
-
-    g.setColour(bone);
-    g.fillEllipse(1.0f, 0.0f, 25.0f, 23.0f);
-    g.fillRoundedRectangle(6.5f, 17.0f, 14.0f, 11.0f, 3.0f);
-
-    g.setColour(background);
-    g.fillEllipse(6.2f, 8.4f, 6.4f, 6.8f);
-    g.fillEllipse(14.6f, 8.4f, 6.4f, 6.8f);
-    juce::Path nose;
-    nose.addTriangle(13.5f, 15.0f, 11.6f, 19.0f, 15.4f, 19.0f);
-    g.fillPath(nose);
-    for (int i = 0; i < 3; ++i)
-        g.fillRect(9.6f + 3.4f * static_cast<float>(i), 22.0f, 1.0f, 5.0f);
+    static const auto icon = [] {
+        juce::MemoryOutputStream decoded;
+        if (!juce::Base64::convertFromBase64(decoded, skellcast::iconPngBase64))
+            return juce::Image{};
+        return juce::ImageFileFormat::loadFrom(decoded.getData(), decoded.getDataSize());
+    }();
+    if (icon.isValid()) {
+        g.setImageResamplingQuality(juce::Graphics::highResamplingQuality);
+        g.drawImageWithin(icon, static_cast<int>(x), static_cast<int>(y), 29, 29,
+                          juce::RectanglePlacement::centred);
+    }
 }
+
+// Low-profile, host-independent corner grip; it uses the editor's real constrainer.
+class SkellCastCorner final : public juce::ResizableCornerComponent {
+public:
+    using juce::ResizableCornerComponent::ResizableCornerComponent;
+    void paint(juce::Graphics& g) override {
+        const float w = static_cast<float>(getWidth()), h = static_cast<float>(getHeight());
+        g.setColour(accent.withAlpha(isMouseOverOrDragging() ? 0.85f : 0.42f));
+        for (float length : {4.0f, 7.0f, 10.0f})
+            g.drawLine(w - length - 2.0f, h - 2.0f, w - 2.0f, h - length - 2.0f, 1.0f);
+    }
+    void mouseEnter(const juce::MouseEvent& e) override {
+        juce::ResizableCornerComponent::mouseEnter(e); repaint();
+    }
+    void mouseExit(const juce::MouseEvent& e) override {
+        juce::ResizableCornerComponent::mouseExit(e); repaint();
+    }
+};
 
 // Flat square cards and short corner details echo the Skell Key UI.
 void drawBonePanel(juce::Graphics& g, juce::Rectangle<float> r) {
@@ -130,37 +144,48 @@ void SkellCastDestinationSwitch::paintButton(juce::Graphics& g, bool highlighted
 
 SkellCastEditor::SkellCastEditor(SkellCastProcessor& p)
     : juce::AudioProcessorEditor(&p), processor_(p) {
-    addAndMakeVisible(powerButton_);
-    addAndMakeVisible(destinationSwitch_);
+    addAndMakeVisible(layout_);
+    layout_.setInterceptsMouseClicks(false, true);
+    layout_.addAndMakeVisible(powerButton_);
+    layout_.addAndMakeVisible(destinationSwitch_);
     sendAttachment_ = std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment>(
         p.state, "send", powerButton_);
     destinationAttachment_ = std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment>(
         p.state, "desktop", destinationSwitch_);
-    setResizable(false, false);
-    setSize(272, 212); // Keep the tested compact dimensions.
+    setResizable(true, false);
+    setResizeLimits(204, 159, 816, 636);
+    getConstrainer()->setFixedAspectRatio(272.0 / 212.0);
+    corner_ = std::make_unique<SkellCastCorner>(this, getConstrainer());
+    addAndMakeVisible(*corner_);
+    setSize(245, 191); // 90% of the original logical dimensions, rounded.
     startTimerHz(5);
 }
 
 void SkellCastEditor::timerCallback() {
-    repaint(12, 176, getWidth() - 24, 26);
+    const int y = juce::roundToInt(getHeight() * (176.0f / 212.0f));
+    repaint(0, y, getWidth(), getHeight() - y);
 }
 
 void SkellCastEditor::resized() {
-    powerButton_.setBounds(14, 65, getWidth() - 28, 61);
-    destinationSwitch_.setBounds(14, 153, getWidth() - 28, 27);
+    layout_.setBounds(0, 0, 272, 212);
+    layout_.setTransform(juce::AffineTransform::scale(getWidth() / 272.0f, getHeight() / 212.0f));
+    powerButton_.setBounds(14, 65, 244, 61);
+    destinationSwitch_.setBounds(14, 153, 244, 27);
+    if (corner_) corner_->setBounds(getWidth() - 15, getHeight() - 15, 15, 15);
 }
 
 void SkellCastEditor::paint(juce::Graphics& g) {
     g.fillAll(background);
-    drawBonePanel(g, getLocalBounds().toFloat().reduced(6.0f));
+    g.addTransform(juce::AffineTransform::scale(getWidth() / 272.0f, getHeight() / 212.0f));
+    drawBonePanel(g, juce::Rectangle<float>(0, 0, 272, 212).reduced(6.0f));
 
-    drawSkullMark(g, 16.0f, 16.0f);
+    drawSkullMark(g, 13.0f, 15.0f);
 
     // Shape the title as ONE word with natural font spacing.
     // Colour the first five glyphs white and the final four green.
     // No split text boxes, manual gap or extra kerning at the transition.
     juce::GlyphArrangement title;
-    title.addLineOfText(labelFont(21.0f), "Skellcast", 48.0f, 36.0f);
+    title.addLineOfText(labelFont(21.0f), "SKELLCAST", 48.0f, 36.0f);
     for (int i = 0; i < title.getNumGlyphs(); ++i) {
         g.setColour(i < 5 ? bone : accent);
         title.getGlyph(i).draw(g);
@@ -168,12 +193,12 @@ void SkellCastEditor::paint(juce::Graphics& g) {
 
     g.setFont(labelFont(9.0f));
     g.setColour(boneDim);
-    g.drawText("STREAM / SHARE", 49, 43, getWidth() - 64, 13,
+    g.drawText("STREAM / SHARE", 49, 43, 208, 13,
                juce::Justification::centredLeft);
 
     g.setColour(boneDim);
     g.setFont(labelFont(9.0f));
-    g.drawText("OUTPUT", 15, 134, getWidth() - 30, 15, juce::Justification::centredLeft);
+    g.drawText("OUTPUT", 15, 134, 242, 15, juce::Justification::centredLeft);
 
     const auto status = processor_.outputDeviceStatus();
     juce::String label("AUTO DETECT");
@@ -198,6 +223,6 @@ void SkellCastEditor::paint(juce::Graphics& g) {
     g.setColour(colour);
     g.fillEllipse(16.0f, 191.0f, 5.0f, 5.0f);
     g.setFont(labelFont(9.0f));
-    g.drawFittedText(label, 28, 185, getWidth() - 43, 17,
+    g.drawFittedText(label, 28, 185, 224, 17,
                      juce::Justification::centredLeft, 1, 0.65f);
 }

@@ -102,3 +102,9 @@ ctest --test-dir build-core --output-on-failure
 - [ ] Confirm installer never changes global audio-sharing preferences, registry values, FL Studio projects, presets or host state.
 - [ ] Owner-side Windows install, FL Studio scan/load, CABLE/SPARE routing, project recall and rollback remain manual acceptance gates.
 - [ ] Code signing, license/attribution, vendor URL and support email remain owner approval gates.
+
+## December 5 editor resize acceptance
+
+- [ ] Windows host: verify 245 × 191 default and drag the corner grip at 100%, 125%, 150% and 200% host DPI. Check proportional limits, focus, both buttons and long output names.
+- [ ] Confirm state recall and global preferences remain unchanged across resizing and editor reopen.
+- [ ] Verify the actual production JUCE editor in the host; simulated endpoint labels are not WASAPI evidence.
