@@ -48,7 +48,7 @@ public:
     void paint(juce::Graphics& g) override {
         g.addTransform(juce::AffineTransform::scale(getWidth() / 15.0f, getHeight() / 15.0f));
         constexpr float w = 15.0f, h = 15.0f;
-        g.setColour(accent.withAlpha(isMouseOverOrDragging() ? 0.85f : 0.28f));
+        g.setColour(juce::Colours::white.withAlpha(isMouseOverOrDragging() ? 0.45f : 0.16f));
         for (float length : {3.0f, 6.0f})
             g.drawLine(w - length - 7.0f, h - 7.0f, w - 7.0f, h - length - 7.0f, 1.0f);
     }
@@ -142,8 +142,6 @@ void SkellCastPowerButton::paintButton(juce::Graphics& g, bool highlighted, bool
     g.fillRoundedRectangle(face, 3.0f);
     g.setColour(juce::Colours::white.withAlpha(0.095f));
     g.drawRoundedRectangle(face, 3.0f, 0.7f);
-    g.setColour(light.withAlpha(0.20f + visualPosition() * 0.62f));
-    g.fillRoundedRectangle(face.getX()+1.0f, face.getY()+8.0f, 1.6f, face.getHeight()-16.0f, 0.7f);
 
     const float cx = bounds.getX()+28.0f, cy = bounds.getCentreY();
     const auto bezel = juce::Rectangle<float>(22.0f,22.0f).withCentre({cx,cy});
@@ -186,13 +184,11 @@ void SkellCastDestinationSwitch::paintButton(juce::Graphics& g, bool highlighted
     const float halfWidth = track.getWidth() * 0.5f;
     const auto choice = juce::Rectangle<float>(halfWidth-1.5f, track.getHeight())
         .withPosition(track.getX()+visualPosition()*(halfWidth+1.5f), track.getY());
-    const auto cap = pressed ? juce::Colour(0xff203322) : juce::Colour(highlighted ? 0xff304333 : 0xff29372b);
-    g.setGradientFill(juce::ColourGradient(cap, choice.getX(), choice.getY(), juce::Colour(0xff111d13), choice.getX(), choice.getBottom(), false));
+    const auto cap = pressed ? juce::Colour(0xff242626) : juce::Colour(highlighted ? 0xff3a3d3d : 0xff303333);
+    g.setGradientFill(juce::ColourGradient(cap, choice.getX(), choice.getY(), juce::Colour(0xff141616), choice.getX(), choice.getBottom(), false));
     g.fillRoundedRectangle(choice, 2.0f);
-    g.setColour(accent.withAlpha(0.29f));
+    g.setColour(juce::Colours::white.withAlpha(0.12f));
     g.drawRoundedRectangle(choice.reduced(0.4f), 2.0f, 0.8f);
-    g.setColour(accent.withAlpha(0.88f));
-    g.fillRoundedRectangle(choice.getX()+8.0f, choice.getBottom()-2.2f, choice.getWidth()-16.0f, 1.1f, 0.5f);
     // Text follows the parameter immediately; the slide is purely visual.
     const int half = getWidth() / 2;
     g.setFont(labelFont(10.5f));
